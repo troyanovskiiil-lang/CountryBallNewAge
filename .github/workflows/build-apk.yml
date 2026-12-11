@@ -1,0 +1,159 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK and platforms
+        run: |
+          sdkmanager --install "ndk;27.0.12077973" "build-tools;34.0.0" "platforms;android-34"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> $GITHUB_ENV
+
+      - name: Setup gomobile and ebitenmobile
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install github.com/hajimehoshi/ebiten/v2/cmd/ebitenmobile@latest
+          gomobile init
+
+      - name: Bind AAR
+        run: |
+          mkdir -p android/app/src/main/java/com/countryball/newage android/app/libs
+          ebitenmobile bind -target android -javapkg com.countryball.newage -androidapi 21 -o android/app/libs/countryball.aar ./mobile
+
+      - name: Create minimal Android project
+        run: |
+          cat << 'EOF' > android/settings.gradle.kts
+          rootProject.name = "CountryBallNewAge"
+          include(":app")
+          EOF
+
+          cat << 'EOF' > android/build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+          }
+          EOF
+
+          cat << 'EOF' > android/app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+          }
+
+          android {
+              namespace = "com.countryball.newage"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.countryball.newage"
+                  minSdk = 21
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+
+              buildTypes {
+                  release {
+                      isMinifyEnabled = false
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+          }
+
+          dependencies {
+              implementation(files("libs/countryball.aar"))
+          }
+          EOF
+
+          cat << 'EOF' > android/app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:label="Country Ball New Age"
+                  android:hasCode="true">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+                      android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > android/app/src/main/java/com/countryball/newage/MainActivity.java
+          package com.countryball.newage;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import com.countryball.newage.mobile.EbitenView;
+
+          public class MainActivity extends Activity {
+              private EbitenView ebitenView;
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  ebitenView = new EbitenView(this);
+                  setContentView(ebitenView);
+              }
+
+              @Override
+              protected void onPause() {
+                  super.onPause();
+                  if (ebitenView != null) {
+                      ebitenView.suspendGame();
+                  }
+              }
+
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  if (ebitenView != null) {
+                      ebitenView.resumeGame();
+                  }
+              }
+          }
+          EOF
+
+          gradle wrapper --gradle-version 8.7 --distribution-type all --project-dir android
+          chmod +x android/gradlew
+
+      - name: Build APK
+        working-directory: ./android
+        run: ./gradlew assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CountryBallNewAge-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
