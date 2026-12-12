@@ -39,7 +39,9 @@ jobs:
 
       - name: Prepare Go module and Bind AAR
         run: |
-          rm -f go.mod go.sum
+          export GO111MODULE=on
+          find . -name "go.mod" -delete
+          find . -name "go.sum" -delete
           go mod init countryball
           go mod tidy
           mkdir -p android/app/src/main/java/com/countryball/newage android/app/libs
@@ -175,3 +177,4 @@ jobs:
         with:
           name: CountryBallNewAge-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
