@@ -2,6 +2,7 @@ module countryball
 
 
 
+
 go 1.22
 
 
