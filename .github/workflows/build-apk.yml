@@ -39,9 +39,8 @@ jobs:
 
       - name: Prepare Go module and Bind AAR
         run: |
-          if [ ! -f go.mod ]; then
-            go mod init countryball
-          fi
+          rm -f go.mod go.sum
+          go mod init countryball
           go mod tidy
           mkdir -p android/app/src/main/java/com/countryball/newage android/app/libs
           ebitenmobile bind -target android -javapkg com.countryball.newage -androidapi 21 -o android/app/libs/countryball.aar ./mobile
