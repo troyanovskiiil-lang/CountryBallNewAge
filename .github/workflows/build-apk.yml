@@ -24,12 +24,11 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Android NDK and platforms
         run: |
-          sdkmanager --install "ndk;26.3.11579264" "build-tools;34.0.0" "platforms;android-34"
+          SDK_BIN=$(find $ANDROID_HOME/cmdline-tools -name sdkmanager | head -n 1)
+          yes | $SDK_BIN --licenses || true
+          $SDK_BIN --install "ndk;26.3.11579264" "build-tools;34.0.0" "platforms;android-34"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/26.3.11579264" >> $GITHUB_ENV
 
       - name: Setup gomobile and ebitenmobile
@@ -167,6 +166,12 @@ jobs:
       - name: Build APK
         working-directory: ./android
         run: ./gradlew assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CountryBallNewAge-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
