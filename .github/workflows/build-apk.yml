@@ -16,7 +16,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.27.5'
+          go-version: 'stable'
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -29,8 +29,8 @@ jobs:
 
       - name: Install Android NDK and platforms
         run: |
-          sdkmanager --install "ndk;27.0.12077973" "build-tools;34.0.0" "platforms;android-34"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> $GITHUB_ENV
+          sdkmanager --install "ndk;26.3.11579264" "build-tools;34.0.0" "platforms;android-34"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/26.3.11579264" >> $GITHUB_ENV
 
       - name: Setup gomobile and ebitenmobile
         run: |
@@ -46,6 +46,20 @@ jobs:
       - name: Create minimal Android project
         run: |
           cat << 'EOF' > android/settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
           rootProject.name = "CountryBallNewAge"
           include(":app")
           EOF
@@ -87,6 +101,7 @@ jobs:
 
           dependencies {
               implementation(files("libs/countryball.aar"))
+              implementation("androidx.annotation:annotation:1.8.0")
           }
           EOF
 
@@ -145,8 +160,9 @@ jobs:
           }
           EOF
 
-          gradle wrapper --gradle-version 8.7 --distribution-type all --project-dir android
-          chmod +x android/gradlew
+          cd android
+          gradle wrapper --gradle-version 8.7
+          chmod +x gradlew
 
       - name: Build APK
         working-directory: ./android
