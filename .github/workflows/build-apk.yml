@@ -37,8 +37,12 @@ jobs:
           go install github.com/hajimehoshi/ebiten/v2/cmd/ebitenmobile@latest
           gomobile init
 
-      - name: Bind AAR
+      - name: Prepare Go module and Bind AAR
         run: |
+          if [ ! -f go.mod ]; then
+            go mod init countryball
+          fi
+          go mod tidy
           mkdir -p android/app/src/main/java/com/countryball/newage android/app/libs
           ebitenmobile bind -target android -javapkg com.countryball.newage -androidapi 21 -o android/app/libs/countryball.aar ./mobile
 
@@ -166,12 +170,6 @@ jobs:
       - name: Build APK
         working-directory: ./android
         run: ./gradlew assembleDebug
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: CountryBallNewAge-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
